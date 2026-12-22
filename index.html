@@ -97,6 +97,11 @@ body {
 
 		<script>
 (function(){
+const _fetch=window.fetch.bind(window);
+let _wasmPromise=null;
+function loadWasm(){if(!_wasmPromise)_wasmPromise=Promise.all([_fetch('index.wasm.part-aa').then(r=>r.arrayBuffer()),_fetch('index.wasm.part-ab').then(r=>r.arrayBuffer())]).then(([b1,b2])=>{const buf=new Uint8Array(b1.byteLength+b2.byteLength);buf.set(new Uint8Array(b1),0);buf.set(new Uint8Array(b2),b1.byteLength);return buf;});return _wasmPromise;}
+window.fetch=async function(url,...a){const u=String(url&&url.url?url.url:url);if(u.includes('index.wasm')&&!u.includes('.part')){const buf=await loadWasm();return new Response(buf,{status:200,headers:{'Content-Type':'application/wasm'}});}return _fetch(url,...a);};
+
 const OrigXHR=window.XMLHttpRequest;
 window.XMLHttpRequest=function(){
   const xhr=new OrigXHR();
@@ -106,10 +111,7 @@ window.XMLHttpRequest=function(){
   const origSend=xhr.send.bind(xhr);
   xhr.send=function(body){
     if(url.includes('index.wasm')&&!url.includes('.part')){
-      Promise.all([fetch('index.wasm.part-aa').then(r=>r.arrayBuffer()),fetch('index.wasm.part-ab').then(r=>r.arrayBuffer())])
-      .then(([b1,b2])=>{
-        const buf=new Uint8Array(b1.byteLength+b2.byteLength);
-        buf.set(new Uint8Array(b1),0);buf.set(new Uint8Array(b2),b1.byteLength);
+      loadWasm().then(buf=>{
         Object.defineProperty(xhr,'response',{value:buf.buffer});
         Object.defineProperty(xhr,'status',{value:200});
         Object.defineProperty(xhr,'readyState',{value:4});
