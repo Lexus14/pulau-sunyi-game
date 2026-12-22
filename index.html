@@ -95,7 +95,37 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
-		<script src="index.js"></script>
+		<script>
+(function(){
+const OrigXHR=window.XMLHttpRequest;
+window.XMLHttpRequest=function(){
+  const xhr=new OrigXHR();
+  const origOpen=xhr.open.bind(xhr);
+  let url='';
+  xhr.open=function(m,u,...rest){url=String(u);return origOpen(m,u,...rest);};
+  const origSend=xhr.send.bind(xhr);
+  xhr.send=function(body){
+    if(url.includes('index.wasm')&&!url.includes('.part')){
+      Promise.all([fetch('index.wasm.part-aa').then(r=>r.arrayBuffer()),fetch('index.wasm.part-ab').then(r=>r.arrayBuffer())])
+      .then(([b1,b2])=>{
+        const buf=new Uint8Array(b1.byteLength+b2.byteLength);
+        buf.set(new Uint8Array(b1),0);buf.set(new Uint8Array(b2),b1.byteLength);
+        Object.defineProperty(xhr,'response',{value:buf.buffer});
+        Object.defineProperty(xhr,'status',{value:200});
+        Object.defineProperty(xhr,'readyState',{value:4});
+        if(xhr.onprogress)xhr.onprogress({loaded:buf.byteLength,total:buf.byteLength,lengthComputable:true});
+        if(xhr.onreadystatechange)xhr.onreadystatechange();
+        if(xhr.onload)xhr.onload();
+      }).catch(e=>{if(xhr.onerror)xhr.onerror(e);});
+      return;
+    }
+    return origSend(body);
+  };
+  return xhr;
+};
+})();
+</script>
+<script src="index.js"></script>
 		<script>
 const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9056,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
